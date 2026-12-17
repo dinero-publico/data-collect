@@ -11,8 +11,8 @@
    "fichero": "pge.json"
   },
   "entregas": {
-   "descargado": "2026-11-16T21:26:15+00:00",
-   "hash": "2e03bfb7081ce3d8",
+   "descargado": "2026-12-17T14:27:20+00:00",
+   "hash": "1f8c15b1d108f0e8",
    "fichero": "entregas.json"
   },
   "ccaa": {
@@ -31,8 +31,8 @@
    "fichero": "poblacion.json"
   },
   "subvenciones": {
-   "descargado": "2026-12-16T18:10:53+00:00",
-   "hash": "511dde0d8472adfd",
+   "descargado": "2026-12-17T14:34:09+00:00",
+   "hash": "6cd683da17243ce5",
    "fichero": "subvenciones.json"
   },
   "contratos": {

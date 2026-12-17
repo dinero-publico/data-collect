@@ -24,9 +24,9 @@
    "fichero": "entregas.json",
    "url": "https://dinero-publico.github.io/datos/v1/entregas.json",
    "descripcion": "Entregas a cuenta del sistema de financiación autonómica (SGFAL)",
-   "bytes": 34094,
-   "sha256": "7aa276e7652abce59cd4b61ff0468f82cd88907900d609be8c5cdf35584e3f9a",
-   "actualizado": "2026-11-16T21:26:15+00:00",
+   "bytes": 37864,
+   "sha256": "0b85fb56e35638c77fd760dadbcd719e82f69f515d4330e13b18477b570e734c",
+   "actualizado": "2026-12-17T14:27:20+00:00",
    "ultimo_error": null
   },
   "ccaa": {
@@ -60,36 +60,36 @@
    "fichero": "subvenciones.json",
    "url": "https://dinero-publico.github.io/datos/v1/subvenciones.json",
    "descripcion": "Grandes beneficiarios de subvenciones y ayudas (100.000 € o más en el año) y subvenciones a partidos políticos (BDNS, IGAE)",
-   "bytes": 312066,
-   "sha256": "4b0a0ed40b4501f5a691f1a3c0625422dfd58d1e469f74b9999bee9bca7c80c9",
-   "actualizado": "2026-12-16T18:10:53+00:00",
+   "bytes": 312821,
+   "sha256": "79a06d38667efa49cd90d51bdbdefba18256612fdf03d06ec1bda8526890818c",
+   "actualizado": "2026-12-17T14:34:09+00:00",
    "ultimo_error": null
   },
   "subvenciones-motivos-2026": {
    "fichero": "subvenciones-motivos-2026.json",
    "url": "https://dinero-publico.github.io/datos/v1/subvenciones-motivos-2026.json",
    "descripcion": "Concesiones de los mayores beneficiarios de 2026, agrupadas por convocatoria, con su finalidad (BDNS, IGAE)",
-   "bytes": 2722121,
-   "sha256": "ff945233d3dfdb2b1ab8018b831c2ad55166a952a42f37550c36ceb5d051691c",
-   "actualizado": "2026-12-16T18:10:53+00:00",
+   "bytes": 2724382,
+   "sha256": "d058de1840dc82db9d3aa5f05b4f817d24be3d49f3a3bb225a6fdb5bff397535",
+   "actualizado": "2026-12-17T14:34:09+00:00",
    "ultimo_error": null
   },
   "subvenciones-motivos-2025": {
    "fichero": "subvenciones-motivos-2025.json",
    "url": "https://dinero-publico.github.io/datos/v1/subvenciones-motivos-2025.json",
    "descripcion": "Concesiones de los mayores beneficiarios de 2025, agrupadas por convocatoria, con su finalidad (BDNS, IGAE)",
-   "bytes": 3782283,
-   "sha256": "f4d623a1914c433616a8e7c9ad468eaf197fccdfddf20cbe49512308b5f83d18",
-   "actualizado": "2026-12-16T18:10:53+00:00",
+   "bytes": 3782606,
+   "sha256": "d8565f430709ef891a175aadda7d057d01786e0dd1a4b42045284635eace2ab1",
+   "actualizado": "2026-12-17T14:34:09+00:00",
    "ultimo_error": null
   },
   "subvenciones-motivos-2024": {
    "fichero": "subvenciones-motivos-2024.json",
    "url": "https://dinero-publico.github.io/datos/v1/subvenciones-motivos-2024.json",
    "descripcion": "Concesiones de los mayores beneficiarios de 2024, agrupadas por convocatoria, con su finalidad (BDNS, IGAE)",
-   "bytes": 3699391,
-   "sha256": "a997b587c1923daead57cd560ac7b73e0f36a2f768f3b09a21f681d496859fa3",
-   "actualizado": "2026-12-16T18:10:53+00:00",
+   "bytes": 3699392,
+   "sha256": "40457472d809e58d4d7ba6e3a8e3e9b5b61b159a84fcd781dd6dfa13e63bd5a9",
+   "actualizado": "2026-12-17T14:34:09+00:00",
    "ultimo_error": null
   },
   "subvenciones-motivos-2023": {
@@ -97,8 +97,8 @@
    "url": "https://dinero-publico.github.io/datos/v1/subvenciones-motivos-2023.json",
    "descripcion": "Concesiones de los mayores beneficiarios de 2023, agrupadas por convocatoria, con su finalidad (BDNS, IGAE)",
    "bytes": 3723770,
-   "sha256": "2cd7515b916ba98312ba26b03b2da1513b44187b670b53cb7bd03ca486016255",
-   "actualizado": "2026-12-16T18:10:53+00:00",
+   "sha256": "b5c3c1ace7a621d259d5092bba2789c62da71602f4d747d10b0f3f721eddf460",
+   "actualizado": "2026-12-17T14:34:09+00:00",
    "ultimo_error": null
   },
   "subvenciones-motivos-2022": {
@@ -107,52 +107,52 @@
    "descripcion": "Concesiones de los mayores beneficiarios de 2022, agrupadas por convocatoria, con su finalidad (BDNS, IGAE)",
    "bytes": 4032958,
    "sha256": "b38d49637f62bf39d731b6ba16d03dd42a0361559ec695ba160808ba8c37e762",
-   "actualizado": "2026-12-16T18:10:53+00:00",
+   "actualizado": "2026-12-17T14:34:09+00:00",
    "ultimo_error": null
   },
   "subvenciones-2026": {
    "fichero": "subvenciones-2026.json",
    "url": "https://dinero-publico.github.io/datos/v1/subvenciones-2026.json",
    "descripcion": "Lista completa de grandes beneficiarios de 2026 (BDNS, IGAE)",
-   "bytes": 1297217,
-   "sha256": "35aa89c8833d8e09d935482879a0ec27bf44e661cae3781a8d9adf23707abe09",
-   "actualizado": "2026-12-16T18:10:53+00:00",
+   "bytes": 1296122,
+   "sha256": "c106a8ca2cb57e9853015c6ccf2f0f81ac003ac4c4e4402103d35485c16c2b80",
+   "actualizado": "2026-12-17T14:34:09+00:00",
    "ultimo_error": null
   },
   "subvenciones-2025": {
    "fichero": "subvenciones-2025.json",
    "url": "https://dinero-publico.github.io/datos/v1/subvenciones-2025.json",
    "descripcion": "Lista completa de grandes beneficiarios de 2025 (BDNS, IGAE)",
-   "bytes": 1985182,
-   "sha256": "da0912d79551a0b23ba5116bfe180c4509b0b7e8aced14496815b772dd5df56b",
-   "actualizado": "2026-12-16T18:10:53+00:00",
+   "bytes": 1977677,
+   "sha256": "7faa1f1594fd155345f67185c4e7a4ad66b9784b948946ca65db1652b66db210",
+   "actualizado": "2026-12-17T14:34:09+00:00",
    "ultimo_error": null
   },
   "subvenciones-2024": {
    "fichero": "subvenciones-2024.json",
    "url": "https://dinero-publico.github.io/datos/v1/subvenciones-2024.json",
    "descripcion": "Lista completa de grandes beneficiarios de 2024 (BDNS, IGAE)",
-   "bytes": 1996071,
-   "sha256": "bf39d02ab6c7b1a07622fa9c0f78d22738145b1a826ac65f8f7c1dc5bcaf4c4f",
-   "actualizado": "2026-12-16T18:10:53+00:00",
+   "bytes": 1989837,
+   "sha256": "f96f33153f33683aef2f148f6c50880780e4ae4881b375e2fac1cc2c4274357b",
+   "actualizado": "2026-12-17T14:34:09+00:00",
    "ultimo_error": null
   },
   "subvenciones-2023": {
    "fichero": "subvenciones-2023.json",
    "url": "https://dinero-publico.github.io/datos/v1/subvenciones-2023.json",
    "descripcion": "Lista completa de grandes beneficiarios de 2023 (BDNS, IGAE)",
-   "bytes": 2175982,
-   "sha256": "0e356845cc07125d9980a872cea5d9d3bf1760268ac247bba41ece5e6e065fbb",
-   "actualizado": "2026-12-16T18:10:53+00:00",
+   "bytes": 2171856,
+   "sha256": "b17b27e1c7bdc17840d1fe1cc20ae5d02cd0ce1301dea210c285e9b3e73de6aa",
+   "actualizado": "2026-12-17T14:34:09+00:00",
    "ultimo_error": null
   },
   "subvenciones-2022": {
    "fichero": "subvenciones-2022.json",
    "url": "https://dinero-publico.github.io/datos/v1/subvenciones-2022.json",
    "descripcion": "Lista completa de grandes beneficiarios de 2022 (BDNS, IGAE)",
-   "bytes": 1811547,
-   "sha256": "100c9cf68aa1c2d6c6686c1d703518bf3ee127b0065fa4086bcece08fc395663",
-   "actualizado": "2026-12-16T18:10:53+00:00",
+   "bytes": 1805340,
+   "sha256": "30e66ba5e021d882d1d719cbb4069803163d6e29ac7847df007ebc7e3f8f033c",
+   "actualizado": "2026-12-17T14:34:09+00:00",
    "ultimo_error": null
   },
   "contratos": {

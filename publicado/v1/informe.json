@@ -1,5 +1,5 @@
 {
- "generado": "2026-11-30T20:34:46+00:00",
+ "generado": "2026-12-17T14:34:09+00:00",
  "resumen": {
   "pruebas": 19,
   "correctas": 19,
@@ -62,7 +62,7 @@
    "fuente": "entregas",
    "prueba": "Los conceptos de cada comunidad suman su total",
    "ok": true,
-   "casos": 153,
+   "casos": 170,
    "fallos": [],
    "n_fallos": 0
   },
@@ -70,7 +70,7 @@
    "fuente": "entregas",
    "prueba": "Cada año tiene las 15 comunidades de régimen común más Ceuta y Melilla",
    "ok": true,
-   "casos": 9,
+   "casos": 10,
    "fallos": [],
    "n_fallos": 0
   },

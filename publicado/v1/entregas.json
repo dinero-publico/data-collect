@@ -2,6 +2,166 @@
  "fuente": "https://www.hacienda.gob.es/es-es/cdi/paginas/sistemasfinanciaciondeuda/informacionccaas/informes%20financiacion%20comunidades%20autonomas1.aspx",
  "anios": [
   {
+   "norma": null,
+   "filas": [
+    {
+     "comunidad": "Cataluña",
+     "irpf": 19539.62,
+     "iva": 10600.11,
+     "impuestos_especiales": 2863.25,
+     "fondo_suficiencia": 1486.73,
+     "fondo_garantia": -1840.34,
+     "total": 32649.37
+    },
+    {
+     "comunidad": "Galicia",
+     "irpf": 4381.0,
+     "iva": 3184.67,
+     "impuestos_especiales": 888.78,
+     "fondo_suficiencia": 1013.03,
+     "fondo_garantia": 2302.96,
+     "total": 11770.44
+    },
+    {
+     "comunidad": "Andalucía",
+     "irpf": 11146.06,
+     "iva": 9465.06,
+     "impuestos_especiales": 2561.27,
+     "fondo_suficiencia": 819.91,
+     "fondo_garantia": 7699.16,
+     "total": 31691.46
+    },
+    {
+     "comunidad": "Asturias",
+     "irpf": 1789.41,
+     "iva": 1193.95,
+     "impuestos_especiales": 330.9,
+     "fondo_suficiencia": 314.71,
+     "fondo_garantia": 608.96,
+     "total": 4237.93
+    },
+    {
+     "comunidad": "Cantabria",
+     "irpf": 976.15,
+     "iva": 712.74,
+     "impuestos_especiales": 210.81,
+     "fondo_suficiencia": 840.63,
+     "fondo_garantia": 166.68,
+     "total": 2907.01
+    },
+    {
+     "comunidad": "La Rioja",
+     "irpf": 551.22,
+     "iva": 384.76,
+     "impuestos_especiales": 106.3,
+     "fondo_suficiencia": 363.6,
+     "fondo_garantia": 165.26,
+     "total": 1571.14
+    },
+    {
+     "comunidad": "Murcia",
+     "irpf": 1990.18,
+     "iva": 1633.68,
+     "impuestos_especiales": 565.42,
+     "fondo_suficiencia": -353.35,
+     "fondo_garantia": 1465.98,
+     "total": 5301.91
+    },
+    {
+     "comunidad": "C. Valenciana",
+     "irpf": 8206.63,
+     "iva": 6257.59,
+     "impuestos_especiales": 1669.78,
+     "fondo_suficiencia": -2510.21,
+     "fondo_garantia": 2686.95,
+     "total": 16310.74
+    },
+    {
+     "comunidad": "Aragón",
+     "irpf": 2614.71,
+     "iva": 1675.7,
+     "impuestos_especiales": 544.79,
+     "fondo_suficiencia": 468.74,
+     "fondo_garantia": 445.13,
+     "total": 5749.08
+    },
+    {
+     "comunidad": "Castilla-La Mancha",
+     "irpf": 2720.13,
+     "iva": 2114.48,
+     "impuestos_especiales": 804.47,
+     "fondo_suficiencia": 125.04,
+     "fondo_garantia": 2309.68,
+     "total": 8073.8
+    },
+    {
+     "comunidad": "Canarias",
+     "irpf": 2823.59,
+     "iva": 0.0,
+     "impuestos_especiales": 80.08,
+     "fondo_suficiencia": 119.47,
+     "fondo_garantia": 4627.31,
+     "total": 7650.45
+    },
+    {
+     "comunidad": "Extremadura",
+     "irpf": 1194.6,
+     "iva": 1070.01,
+     "impuestos_especiales": 395.66,
+     "fondo_suficiencia": 760.27,
+     "fondo_garantia": 1398.23,
+     "total": 4818.79
+    },
+    {
+     "comunidad": "Illes Balears",
+     "irpf": 2582.64,
+     "iva": 1963.33,
+     "impuestos_especiales": 425.63,
+     "fondo_suficiencia": -1207.64,
+     "fondo_garantia": -319.47,
+     "total": 3444.51
+    },
+    {
+     "comunidad": "Madrid",
+     "irpf": 19858.43,
+     "iva": 11429.92,
+     "impuestos_especiales": 1626.02,
+     "fondo_suficiencia": -1326.62,
+     "fondo_garantia": -7643.95,
+     "total": 23943.8
+    },
+    {
+     "comunidad": "Castilla y León",
+     "irpf": 3924.25,
+     "iva": 2914.19,
+     "impuestos_especiales": 1007.29,
+     "fondo_suficiencia": 731.79,
+     "fondo_garantia": 1721.69,
+     "total": 10299.21
+    },
+    {
+     "comunidad": "Melilla",
+     "irpf": 0.0,
+     "iva": 0.0,
+     "impuestos_especiales": 0.0,
+     "fondo_suficiencia": 48.73,
+     "fondo_garantia": 0.0,
+     "total": 48.73
+    },
+    {
+     "comunidad": "Ceuta",
+     "irpf": 0.0,
+     "iva": 0.0,
+     "impuestos_especiales": 0.0,
+     "fondo_suficiencia": 60.85,
+     "fondo_garantia": 0.0,
+     "total": 60.85
+    }
+   ],
+   "anio": 2027,
+   "url": "https://www.hacienda.gob.es/cdi/sist%20financiacion%20y%20deuda/informaci%c3%b3nccaa/entregas-a-cuenta-2027.xlsx"
+  },
+  {
    "norma": "Real Decreto-Ley 13/2026 de 2 de junio",
    "filas": [
     {
