@@ -3,8 +3,10 @@ import datetime as dt
 import io
 import zipfile
 
-from dinero_datos import contratos as c
-from dinero_datos.fuentes import PERSONA_FISICA
+from dinero_datos.fuentes.contratos.codice import administracion, leer_atom
+from dinero_datos.fuentes.contratos.descarga import PLACSP_FICHERO
+from dinero_datos.nif import PERSONA_FISICA
+from dinero_datos.publicacion import contratos as c
 
 CAB = """<?xml version="1.0" encoding="UTF-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom" xmlns:cbc="urn:dgpe:names:draft:codice:schema:xsd:CommonBasicComponents-2"
@@ -50,7 +52,7 @@ def entrada(ident, updated, ganadores, *, cadena=("Sevilla", "Andalucía", "ENTI
 
 
 def zip_mes(carpeta, mes, *cuerpos):
-    p = carpeta / c.PLACSP_FICHERO.format(mes=mes)
+    p = carpeta / PLACSP_FICHERO.format(mes=mes)
     with zipfile.ZipFile(p, "w") as z:
         for i, cuerpo in enumerate(cuerpos):
             z.writestr(f"f{i}.atom", CAB + cuerpo + "</feed>")
@@ -61,7 +63,7 @@ def test_leer_entrada_lotes_y_personas_fisicas():
     xml = CAB + entrada("1", "2026-03-11T10:00:00+01:00",
                         [("B12345674", "Obras, S.L.", 1000.0, "1"), ("12345678Z", "Juan Pérez", 500.0, "2")],
                         lotes={"1": "Lote de asfaltado", "2": "Lote de aceras"}) + "</feed>"
-    evs = list(c.leer_atom(io.BytesIO(xml.encode())))
+    evs = list(leer_atom(io.BytesIO(xml.encode())))
     assert len(evs) == 1 and evs[0][0] == "entrada"
     d = evs[0][1]
     assert d["id"] == "1" and d["organo"] == ["Ayuntamiento de Ejemplo", "P4100000A", "Entidades locales"]
@@ -73,16 +75,16 @@ def test_leer_entrada_lotes_y_personas_fisicas():
 
 def test_resultados_no_adjudicados_no_cuentan():
     xml = CAB + entrada("2", "2026-03-11T10:00:00+01:00", [("B12345674", "X", 1.0, "")], resultado="3") + "</feed>"
-    (_, d), = c.leer_atom(io.BytesIO(xml.encode()))
+    (_, d), = leer_atom(io.BytesIO(xml.encode()))
     assert d["adjudicaciones"] == []
 
 
 def test_administracion():
-    assert c.administracion(["Subsecretaría", "Ministerio de Hacienda", "Sector Público"]) == "Estado"
-    assert c.administracion(["SOCIEDADES, FUNDACIONES y CONSORCIOS ESTATALES", "OTRAS ENTIDADES DEL SECTOR PÚBLICO", "Sector Público"]) == "Estado"
-    assert c.administracion(["UNIVERSIDADES", "OTRAS ENTIDADES DEL SECTOR PÚBLICO", "Sector Público"]) == "Universidades"
-    assert c.administracion(["Conselleria", "COMUNIDADES Y CIUDADES AUTÓNOMAS", "Sector Público"]) == "Comunidades autónomas"
-    assert c.administracion(["MUTUAS", "OTRAS ENTIDADES DEL SECTOR PÚBLICO", "Sector Público"]) == "Otras entidades"
+    assert administracion(["Subsecretaría", "Ministerio de Hacienda", "Sector Público"]) == "Estado"
+    assert administracion(["SOCIEDADES, FUNDACIONES y CONSORCIOS ESTATALES", "OTRAS ENTIDADES DEL SECTOR PÚBLICO", "Sector Público"]) == "Estado"
+    assert administracion(["UNIVERSIDADES", "OTRAS ENTIDADES DEL SECTOR PÚBLICO", "Sector Público"]) == "Universidades"
+    assert administracion(["Conselleria", "COMUNIDADES Y CIUDADES AUTÓNOMAS", "Sector Público"]) == "Comunidades autónomas"
+    assert administracion(["MUTUAS", "OTRAS ENTIDADES DEL SECTOR PÚBLICO", "Sector Público"]) == "Otras entidades"
 
 
 def test_consolidar_ultima_version_y_anuladas(tmp_path):

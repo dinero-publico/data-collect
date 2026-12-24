@@ -12,6 +12,30 @@ Hacienda / INE ──► descargar ──► transformar ──► analizar ─�
                                                   + informe)
 ```
 
+## Estructura del código
+
+La recolección está separada de lo que se hace después con los datos. Hoy conviven dos destinos: la publicación en GitHub Pages y la plataforma propia, que la sustituirá.
+
+```
+dinero_datos/
+  fuentes/        recopilar: un módulo por fuente (descarga, lectura y comprobaciones)
+    estado.py  pge.py  entregas.py  ccaa.py  cofog.py  poblacion.py  subvenciones.py
+    contratos/    descarga de los ZIP y lectura de CODICE
+  plataforma/     envío al servidor propio: originales a Garage y registros a Kafka
+  publicacion/    publicación actual: JSON, catálogo, Parquet y aviso al cargador
+  descarga.py  utiles.py  nif.py  territorios.py  informe.py  config.py    común a las fuentes
+deploy/           CronJobs de Kubernetes, uno por fuente
+```
+
+`fuentes/` no sabe adónde van los datos, y `plataforma/` y `publicacion/` no dependen entre sí.
+
+**Añadir una fuente:**
+1. Crear su módulo en `fuentes/`, con `fetch_*`, `parse_*` y `comprobar_*`, y un test con un original real.
+2. Para enviarla a la plataforma: su módulo en `plataforma/`, su caso en `plataforma/emitir.py`, su nombre en `plataforma/__init__.py` y su CronJob en `deploy/cronjobs/`, citado en `deploy/kustomization.yaml`.
+3. Para publicarla en la web actual: su `Publicada` en `publicacion/registro.py`.
+
+Los datos que llegan en un fichero nacional son una sola fuente, aunque traigan todas las comunidades. Una comunidad solo tiene módulo propio si publica en su propio portal.
+
 ## Pasos
 
 | Paso | Qué hace |
@@ -20,6 +44,7 @@ Hacienda / INE ──► descargar ──► transformar ──► analizar ─�
 | `transformar` | Vuelve a transformar los originales de `raw/` sin usar la red (útil al cambiar un parser). |
 | `analizar` | Añade datos derivados y comprueba la coherencia de cada fuente. Deja el resultado en `informe.json`. |
 | `publicar` | Escribe `catalogo.json` (ficheros, tamaño, sha256, fecha) y la página `index.html`. |
+| `emitir` | Recoge una fuente (`--fuente poblacion` o `contratos`) y la envía a la plataforma: originales a Garage y registros a Kafka (necesita `requirements-plataforma.txt`). |
 | `todo` | `descargar` + `analizar` + `publicar`: lo que hace el workflow cada día. |
 | `curar` | Reparte lo publicado en tablas Parquet para análisis, una por fichero, en `curated/` (necesita `requirements-plataforma.txt`). |
 | `avisar` | Avisa al cargador de la plataforma (`--cargador` o `DINERO_CARGADOR`) del hash de cada fuente para que cargue lo que cambió. |
@@ -99,9 +124,9 @@ El modelo de datos al que se llevarán todas las fuentes está en [docs/modelo-d
 
 ## Parquet y contenedor
 
-`python -m dinero_datos curar` genera un Parquet por tabla en `curated/` (columnas en `dinero_datos/curado.py`). Las tablas tienen importes en euros con dos decimales, territorios por código NUTS y una fila por año, territorio y concepto. Parquet es un formato de fichero por columnas y comprimido, con una tabla por fichero. Lo leen directamente DuckDB, pandas, Polars, R o Power Query, sin necesidad de un servidor, así que sirve como descarga para análisis. La plataforma de la API usa una base documental (MongoDB), alimentada directamente con los JSON v1 ([plan](https://github.com/dinero-publico/datos/issues/4)). Las tablas salen de los JSON de `publicado/v1/`, así que no hay personas físicas con nombre. Generarlas lleva unos segundos y 1 GB de memoria.
+`python -m dinero_datos curar` genera un Parquet por tabla en `curated/` (columnas en `dinero_datos/publicacion/curado.py`). Las tablas tienen importes en euros con dos decimales, territorios por código NUTS y una fila por año, territorio y concepto. Parquet es un formato de fichero por columnas y comprimido, con una tabla por fichero. Lo leen directamente DuckDB, pandas, Polars, R o Power Query, sin necesidad de un servidor, así que sirve como descarga para análisis. La plataforma de la API usa una base documental (MongoDB), alimentada directamente con los JSON v1 ([plan](https://github.com/dinero-publico/datos/issues/4)). Las tablas salen de los JSON de `publicado/v1/`, así que no hay personas físicas con nombre. Generarlas lleva unos segundos y 1 GB de memoria.
 
-La imagen (Dockerfile, con los tests en el stage `pruebas`) es la misma herramienta en un contenedor. La usan los CronJobs de k3s en cronos ([plan](https://github.com/dinero-publico/datos/issues/4)): la construye el runner de cronos desde el repo privado de la plataforma y la guarda en su registro privado. `contenedor/ingesta.sh` es lo que ejecuta cada CronJob; hace push de `publicado/` con un token de la GitHub App de la organización (`dinero_datos/github_app.py`). Las carpetas se cambian con variables de entorno, que en la imagen apuntan a `/datos`:
+La imagen (Dockerfile, con los tests en el stage `pruebas`) es la misma herramienta en un contenedor. La usan los CronJobs de k3s en cronos ([plan](https://github.com/dinero-publico/datos/issues/4)): la construye el runner de cronos desde el repo privado de la plataforma y la guarda en su registro privado. `contenedor/ingesta.sh` es lo que ejecuta cada CronJob; hace push de `publicado/` con un token de la GitHub App de la organización (`dinero_datos/publicacion/github_app.py`). Las carpetas se cambian con variables de entorno, que en la imagen apuntan a `/datos`:
 
 | Variable | Por defecto | En la imagen |
 |---|---|---|
@@ -114,6 +139,22 @@ docker build -t dinero-datos .
 docker run --rm -v "$PWD/raw:/datos/raw" -v "$PWD/publicado:/datos/publicado" -v "$PWD/curated:/datos/curated" \
   dinero-datos descargar --only entregas
 ```
+
+## Despliegue en Kubernetes
+
+`deploy/` contiene la infraestructura de la recolección: un CronJob por fuente, con la misma imagen y `emitir --fuente <fuente>`. Son YAML normales con Kustomize, que viene en `kubectl`:
+
+```bash
+kubectl diff -k deploy/     # qué cambiaría
+kubectl apply -k deploy/    # desplegar
+kubectl -n dinero-publico create job --from=cronjob/emitir-poblacion prueba-poblacion    # lanzar uno a mano
+```
+
+- `cronjobs/<fuente>.yaml`: lo propio de cada fuente (horario, memoria y tiempo máximo).
+- `comun/`: lo compartido (imagen, conexiones, seguridad, red y el disco de originales).
+- La etiqueta de la imagen se fija en `kustomization.yaml`, y las direcciones de Kafka, Apicurio y Garage en `comun/plataforma.env`.
+
+Kafka, Apicurio, Garage, los esquemas Protobuf y los Secrets son del repo `plataforma`. Aquí solo se citan los Secrets por su nombre: `kafka-dinero-publico` (clave `sasl.jaas.config`) y `garage-ingesta` (claves `AWS_ACCESS_KEY_ID` y `AWS_SECRET_ACCESS_KEY`).
 
 ## Puesta en marcha y actualización
 

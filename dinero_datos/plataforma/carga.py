@@ -24,8 +24,15 @@ import hashlib
 import logging
 import os
 import re
+import tempfile
 import uuid
 from pathlib import Path
+
+import requests
+from google.protobuf.timestamp_pb2 import Timestamp
+
+from dinero_publico.bruto.v1 import cabecera_pb2
+from dinero_publico.control.v1 import carga_pb2
 
 log = logging.getLogger("dinero_datos")
 
@@ -38,9 +45,6 @@ def topic_bruto(entidad: str) -> str:
     return f"{APLICACION}.bruto.{entidad}.v1"
 
 
-# --------------------------------------------------------------------------- #
-# Formato Confluent
-# --------------------------------------------------------------------------- #
 def serializar(mensaje, id_esquema: int) -> bytes:
     """Mensaje Protobuf en formato Confluent. Índice [0] (primer mensaje del .proto): un byte 0."""
     return b"\x00" + id_esquema.to_bytes(4, "big") + b"\x00" + mensaje.SerializeToString()
@@ -69,15 +73,11 @@ def deserializar(b: bytes, clase):
 
 
 def ahora_ts():
-    from google.protobuf.timestamp_pb2 import Timestamp
     t = Timestamp()
     t.GetCurrentTime()
     return t
 
 
-# --------------------------------------------------------------------------- #
-# Destinos reales (Kafka, Apicurio, Garage) y de prueba
-# --------------------------------------------------------------------------- #
 class Registro:
     """Ids de los esquemas en Apicurio (API compatible con Confluent)."""
 
@@ -87,7 +87,6 @@ class Registro:
 
     def id_esquema(self, topic: str) -> int:
         if topic not in self._ids:
-            import requests
             subject = f"{topic}-value"
             r = requests.get(f"{self.url}/subjects/{subject}/versions/latest", timeout=30)
             if r.status_code == 404:
@@ -160,44 +159,12 @@ class Almacen:
         self._s3.upload_file(str(fichero), self.bucket, ruta, ExtraArgs={"Metadata": metadatos})
 
 
-class Memoria:
-    """Kafka, registro y almacén en memoria, para los tests."""
-
-    def __init__(self):
-        self.mensajes: list[tuple[str, str, bytes | None]] = []
-        self.objetos: dict[str, tuple[bytes, dict]] = {}
-        self.errores: list[str] = []
-
-    # Registro
-    def id_esquema(self, topic: str) -> int:
-        return 1000 + sorted({topic_bruto("poblacion"), topic_bruto("contratos"), TOPIC_CONTROL, topic}).index(topic)
-
-    # Kafka
-    def enviar(self, topic, clave, valor):
-        self.mensajes.append((topic, clave, valor))
-
-    def vaciar(self):
-        pass
-
-    # Almacén
-    bucket = "memoria"
-
-    def existe(self, ruta):
-        return ruta in self.objetos
-
-    def subir(self, ruta, fichero, metadatos):
-        self.objetos[ruta] = (Path(fichero).read_bytes(), metadatos)
-
-
-# --------------------------------------------------------------------------- #
-# Una carga
-# --------------------------------------------------------------------------- #
 class Carga:
     """Una carga de una fuente hacia la plataforma. Úsese con «with»:
 
         with Carga("ine_poblacion", "poblacion") as carga:
             proc = carga.original(contenido, url="…", extension="json", anio=2026)
-            carga.emitir(clave, mensaje_con_cabecera)
+            carga.emitir(mensaje_con_cabecera)
     """
 
     def __init__(self, fuente: str, entidad: str, *, kafka=None, registro=None, almacen=None):
@@ -215,7 +182,6 @@ class Carga:
 
     # -- control --------------------------------------------------------------
     def _control(self, estado, error: str = "") -> None:
-        from dinero_publico.control.v1 import carga_pb2
         c = carga_pb2.Carga(carga_id=self.carga_id, fuente=self.fuente, estado=estado, inicio=self._inicio,
                             registros=self.registros, topic=self.topic, version_ingesta=VERSION, error=error[:2000],
                             originales=[carga_pb2.Original(**o) for o in self.originales])
@@ -224,13 +190,11 @@ class Carga:
         self.kafka.enviar(TOPIC_CONTROL, self.carga_id, serializar(c, self._id_control))
 
     def __enter__(self):
-        from dinero_publico.control.v1 import carga_pb2
         self._control(carga_pb2.Carga.ESTADO_INICIADA)
         log.info("  carga %s → %s", self.carga_id, self.topic)
         return self
 
     def __exit__(self, tipo, exc, tb):
-        from dinero_publico.control.v1 import carga_pb2
         try:
             self.kafka.vaciar()  # primero que lleguen los registros; después, el fin de la carga
         except Exception as e:
@@ -247,7 +211,6 @@ class Carga:
     # -- originales ---------------------------------------------------------------
     def original(self, contenido: bytes | Path, *, url: str, extension: str, anio: int | str):
         """Guarda el original (si no estaba) y devuelve su Procedencia, sin ubicación."""
-        from dinero_publico.bruto.v1 import cabecera_pb2
         if isinstance(contenido, Path):
             fichero, h, tam = contenido, hashlib.sha256(), contenido.stat().st_size
             with open(contenido, "rb") as f:
@@ -255,7 +218,6 @@ class Carga:
                     h.update(trozo)
             sha = h.hexdigest()
         else:
-            import tempfile
             sha, tam = hashlib.sha256(contenido).hexdigest(), len(contenido)
             tmp = tempfile.NamedTemporaryFile(delete=False, suffix="." + extension)
             tmp.write(contenido)
@@ -276,7 +238,6 @@ class Carga:
     # -- registros ------------------------------------------------------------------
     def cabecera(self, clave: str, procedencia, **ubicacion):
         """Cabecera de un registro: la procedencia del original más su ubicación dentro de él."""
-        from dinero_publico.bruto.v1 import cabecera_pb2
         p = cabecera_pb2.Procedencia()
         p.CopyFrom(procedencia)
         if ubicacion:

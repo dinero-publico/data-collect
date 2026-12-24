@@ -20,7 +20,7 @@ ONLY=""
 for f in "$@"; do [ "$f" = "todas" ] || ONLY="$ONLY --only $f"; done
 
 push() {  # con el token de la App en una cabecera, para que no quede en URLs ni en logs
-    token=$(python -m dinero_datos.github_app) || { echo "Sin token de la GitHub App." >&2; exit 1; }
+    token=$(python -m dinero_datos.publicacion.github_app) || { echo "Sin token de la GitHub App." >&2; exit 1; }
     auth=$(printf "x-access-token:%s" "$token" | base64 -w0)
     git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push --quiet origin HEAD:main
 }

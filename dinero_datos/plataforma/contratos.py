@@ -1,11 +1,4 @@
-"""Registros brutos de cada fuente para la plataforma (capa «bruto», ver proto/ en plataforma).
-
-Un mensaje por elemento de la fuente, con los valores tal como vienen: sin convertir importes
-ni interpretar códigos. Las personas físicas se disocian aquí, antes de salir de la ingesta.
-
-    emitir_poblacion(carga, dl)     INE, Estadística Continua de Población (API JSON)
-    emitir_contratos(carga, desde)  Plataforma de Contratación (ZIP mensuales con ATOM/CODICE)
-"""
+"""Registros brutos de contratos: ZIP mensuales de la Plataforma de Contratación (ATOM/CODICE)."""
 from __future__ import annotations
 
 import logging
@@ -13,56 +6,16 @@ import zipfile
 from pathlib import Path
 from xml.etree.ElementTree import iterparse
 
-from . import contratos as con
-from . import fuentes as f
+from dinero_publico.bruto.v1 import cabecera_pb2
+from dinero_publico.bruto.v1 import contratos_pb2 as pb
+
+from ..fuentes.contratos.codice import ENTRADA, ENTRADA_BORRADA, NS
+from ..fuentes.contratos.descarga import DESDE, PLACSP_BASE, PLACSP_FICHERO, RAW_CONTRATOS, meses
+from ..fuentes.contratos.descarga import descargar as descargar_meses
+from ..nif import tipo_nif
+from .carga import Carga
 
 log = logging.getLogger("dinero_datos")
-
-
-# --------------------------------------------------------------------------- #
-# Población (INE)
-# --------------------------------------------------------------------------- #
-def emitir_poblacion(carga, dl: f.Downloader) -> None:
-    """Cada dato de las series «total, todas las edades» de cada territorio (tabla 56940)."""
-    from dinero_publico.bruto.v1 import poblacion_pb2
-
-    def pedir(ruta: str):
-        url = f"{f.INE_API}{ruta}"
-        r = dl._request("GET", url)
-        if r.status_code != 200:
-            raise f.SourceError(f"{url} respondió {r.status_code}")
-        return url, r.content, r.json()
-
-    _, _, tabla = pedir(f"DATOS_TABLA/{f.INE_TABLA_POBLACION}?nult=1")
-    series = f.series_poblacion(tabla)
-    if "España" not in series:
-        raise f.SourceError("El INE no devolvió la serie de España")
-    for _, cod in sorted(series.items()):
-        peticion = f"DATOS_SERIE/{cod}?nult=120"
-        url, crudo, serie = pedir(peticion)
-        anio = max((x.get("Anyo", 0) for x in serie.get("Data", [])), default=0)
-        proc = carga.original(crudo, url=url, extension="json", anio=anio)
-        nombre = serie.get("Nombre", "")
-        # El territorio, tal como lo escribe el INE: el tramo del nombre que no es «Total»,
-        # «Todas las edades», «Población» ni «Número» (p. ej. «Total Nacional», «País Vasco»).
-        territorio = next((t for t in (x.strip() for x in nombre.split("."))
-                           if t and t not in ("Total", "Todas las edades", "Población", "Número")), "")
-        for i, x in enumerate(serie.get("Data", [])):
-            if x.get("Valor") is None:
-                continue
-            clave = f"{serie.get('COD', cod)}:{x['Fecha']}"
-            carga.emitir(poblacion_pb2.DatoPoblacion(
-                cabecera=carga.cabecera(clave, proc, api={"peticion": peticion, "posicion": i}),
-                serie_codigo=serie.get("COD", cod), serie_nombre=nombre, territorio=territorio,
-                fecha_ms=int(x["Fecha"]), anio=int(x.get("Anyo", 0)), periodo_id=int(x.get("FK_Periodo", 0)),
-                tipo_dato_id=int(x.get("FK_TipoDato", 0)), unidad_id=int(serie.get("FK_Unidad", 0)),
-                escala_id=int(serie.get("FK_Escala", 0)), valor=float(x["Valor"]), secreto=bool(x.get("Secreto"))))
-
-
-# --------------------------------------------------------------------------- #
-# Contratos (Plataforma de Contratación)
-# --------------------------------------------------------------------------- #
-NS = con.NS
 
 
 def _t(el, ruta: str) -> str:
@@ -73,7 +26,6 @@ def _t(el, ruta: str) -> str:
 
 
 def _importe(el, ruta: str):
-    from dinero_publico.bruto.v1 import cabecera_pb2
     x = el.find(ruta, NS) if el is not None else None
     if x is None:
         return None
@@ -89,9 +41,8 @@ def _ids(party, esquema: str) -> str:
     return ""
 
 
-def licitacion(e, cabecera) -> "object | None":
+def licitacion(e, cabecera) -> pb.Licitacion | None:
     """Una <entry> ATOM → Licitacion bruta (None si no es una licitación)."""
-    from dinero_publico.bruto.v1 import contratos_pb2 as pb
     cfs = e.find("pe:ContractFolderStatus", NS)
     if cfs is None:
         return None
@@ -137,7 +88,7 @@ def licitacion(e, cabecera) -> "object | None":
             importe_con_iva=_importe(tr, "cac:AwardedTenderedProject/cac:LegalMonetaryTotal/cbc:PayableAmount"))
         for g in tr.findall("cac:WinningParty", NS):
             nif = _t(g, "cac:PartyIdentification/cbc:ID")
-            if f.tipo_nif(nif.upper().replace(" ", "").replace("-", "")) == "fisica" and nif:
+            if tipo_nif(nif.upper().replace(" ", "").replace("-", "")) == "fisica" and nif:
                 r.adjudicatarios.append(pb.Adjudicatario(persona_fisica=True))
             else:
                 r.adjudicatarios.append(pb.Adjudicatario(nif=nif, nombre=_t(g, "cac:PartyName/cbc:Name")))
@@ -147,22 +98,21 @@ def licitacion(e, cabecera) -> "object | None":
 
 def leer_mes_bruto(zip_path: Path, procedencia, carga) -> tuple[dict, dict]:
     """ZIP de un mes → ({id: Licitacion de la última versión del mes}, {id: fecha de anulación})."""
-    from dinero_publico.bruto.v1 import contratos_pb2 as pb
     ultimas, anuladas = {}, {}
     with zipfile.ZipFile(zip_path) as z:
         for nombre in sorted(n for n in z.namelist() if n.endswith(".atom")):
             with z.open(nombre) as fich:
                 for _, el in iterparse(fich, events=("end",)):
-                    if el.tag == con.A + "entry":
-                        ident = (el.findtext(con.A + "id") or "").rsplit("/", 1)[-1]
-                        actualizado = el.findtext(con.A + "updated") or ""
+                    if el.tag == ENTRADA:
+                        ident = (el.findtext("a:id", namespaces=NS) or "").rsplit("/", 1)[-1]
+                        actualizado = el.findtext("a:updated", namespaces=NS) or ""
                         if ident and (ident not in ultimas or actualizado > ultimas[ident].actualizado):
                             cab = carga.cabecera(ident, procedencia, entrada_atom=ident, fichero_en_zip=nombre)
                             lic = licitacion(el, cab)
                             if lic is not None:
                                 ultimas[ident] = lic
                         el.clear()
-                    elif el.tag == con.AT + "deleted-entry":
+                    elif el.tag == ENTRADA_BORRADA:
                         ident = el.get("ref", "").rsplit("/", 1)[-1]
                         anuladas[ident] = max(el.get("when", ""), anuladas.get(ident, ""))
                         el.clear()
@@ -174,18 +124,18 @@ def leer_mes_bruto(zip_path: Path, procedencia, carga) -> tuple[dict, dict]:
     return ultimas, anuladas
 
 
-def emitir_contratos(carga, desde: str = con.DESDE, carpeta: Path | None = None, descargar: bool = True) -> None:
+def emitir_contratos(carga: Carga, desde: str = DESDE, carpeta: Path | None = None, descargar: bool = True) -> None:
     """Los ZIP mensuales, del más antiguo al más reciente: así, en el topic compactado queda la
     última versión de cada licitación. Cada mes emite la última versión de sus entradas."""
-    carpeta = carpeta or con.RAW_CONTRATOS
+    carpeta = carpeta or RAW_CONTRATOS
     if descargar:
-        con.descargar(desde, carpeta=carpeta)
-    for mes in con.meses(desde):
-        z = carpeta / con.PLACSP_FICHERO.format(mes=mes)
+        descargar_meses(desde, carpeta=carpeta)
+    for mes in meses(desde):
+        z = carpeta / PLACSP_FICHERO.format(mes=mes)
         if not z.exists():
             log.warning("  falta el ZIP de %s", mes)
             continue
-        url = con.PLACSP_BASE + con.PLACSP_FICHERO.format(mes=mes)
+        url = PLACSP_BASE + PLACSP_FICHERO.format(mes=mes)
         proc = carga.original(z, url=url, extension="zip", anio=mes[:4])
         ultimas, anuladas = leer_mes_bruto(z, proc, carga)
         for lic in ultimas.values():

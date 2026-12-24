@@ -1,0 +1,41 @@
+# Parche que se aplica a todos los CronJobs de deploy/cronjobs/.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: cualquiera
+spec:
+  timeZone: Europe/Madrid
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      template:
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            fsGroup: 10001
+            seccompProfile: {type: RuntimeDefault}
+          containers:
+            - name: recolector
+              image: dinero-datos
+              envFrom:
+                - configMapRef: {name: recoleccion}
+                - secretRef: {name: garage-ingesta}  # AWS_ACCESS_KEY_ID y AWS_SECRET_ACCESS_KEY
+              env:
+                - name: KAFKA_JAAS
+                  valueFrom:
+                    secretKeyRef: {name: kafka-dinero-publico, key: sasl.jaas.config}
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: {drop: [ALL]}
+              volumeMounts:
+                - {name: tmp, mountPath: /tmp}
+          volumes:
+            - name: tmp
+              emptyDir: {}

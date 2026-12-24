@@ -4,8 +4,8 @@ from decimal import Decimal
 
 import pytest
 
-from dinero_datos import curado
-from dinero_datos.fuentes import PERSONA_FISICA
+from dinero_datos.nif import PERSONA_FISICA
+from dinero_datos.publicacion import curado
 
 
 def _publicado(tmp_path):
@@ -60,7 +60,7 @@ def _publicado(tmp_path):
 @pytest.fixture
 def tablas(tmp_path):
     t = curado.construir(_publicado(tmp_path))
-    cols = {tabla: curado.columnas(tabla, t.esq) for tabla in t.filas}
+    cols = {tabla: curado.columnas(tabla) for tabla in t.filas}
     return {tabla: [dict(zip(cols[tabla], r)) for r in filas] for tabla, filas in t.filas.items()}
 
 

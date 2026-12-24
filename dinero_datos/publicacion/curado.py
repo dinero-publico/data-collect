@@ -22,8 +22,10 @@ import re
 from decimal import Decimal
 from pathlib import Path
 
-from . import contratos as con
-from . import fuentes as f
+from ..fuentes.contratos.codice import PROCEDIMIENTOS, SISTEMAS, SISTEMAS_VALOR_MAXIMO, TIPOS
+from ..nif import NIF_TIPOS, tipo_nif
+from ..territorios import NUTS2
+from .contratos import ENLACE
 
 log = logging.getLogger("dinero_datos")
 
@@ -31,7 +33,7 @@ CENTIMO = Decimal("0.01")
 MILLON = Decimal(1_000_000)
 
 ESPANA = "ES"
-NUTS_DE = {nombre: nuts for nuts, nombre in con.NUTS2.items()} | {"España": ESPANA}
+NUTS_DE = {nombre: nuts for nuts, nombre in NUTS2.items()} | {"España": ESPANA}
 
 
 # --------------------------------------------------------------------------- #
@@ -70,12 +72,8 @@ TABLAS: dict[str, list[tuple[str, str]]] = {
 }
 
 
-def esquema() -> dict[str, list[tuple[str, str]]]:
-    return TABLAS
-
-
-def columnas(tabla: str, esq: dict | None = None) -> list[str]:
-    return [c for c, _ in (esq or TABLAS)[tabla]]
+def columnas(tabla: str) -> list[str]:
+    return [c for c, _ in TABLAS[tabla]]
 
 
 # --------------------------------------------------------------------------- #
@@ -99,17 +97,14 @@ def id_organo(fuente: str, nombre: str, nif: str | None = None, superior: str | 
 
 
 class Tablas:
-    """Acumula filas por tabla con las columnas del esquema, en su orden."""
+    """Acumula filas por tabla con las columnas de TABLAS, en su orden."""
 
-    def __init__(self, esq: dict | None = None):
-        self.esq = esq or esquema()
+    def __init__(self):
         self.filas: dict[str, list[tuple]] = {}
-        self._orden: dict[str, list[str]] = {}
+        self._orden = {tabla: columnas(tabla) for tabla in TABLAS}
 
     def add(self, tabla: str, **valores) -> None:
-        orden = self._orden.get(tabla)
-        if orden is None:
-            orden = self._orden[tabla] = columnas(tabla, self.esq)
+        orden = self._orden[tabla]
         if set(valores) != set(orden):
             raise ValueError(f"{tabla}: sobran {set(valores) - set(orden)} y faltan {set(orden) - set(valores)}")
         self.filas.setdefault(tabla, []).append(tuple(valores[c] for c in orden))
@@ -125,12 +120,12 @@ def territorio(nombre: str) -> str:
         raise ValueError(f"territorio desconocido: {nombre!r}") from None
 
 
-def construir(carpeta: Path, esq: dict | None = None) -> Tablas:
+def construir(carpeta: Path) -> Tablas:
     def leer(nombre):
         p = carpeta / nombre
         return json.loads(p.read_text("utf-8")) if p.exists() else None
 
-    t = Tablas(esq)
+    t = Tablas()
     nombres: dict[tuple, list] = {}  # (nif, nombre, fuente) -> [primer, último año]
     organos: dict[str, dict] = {}
 
@@ -146,7 +141,12 @@ def construir(carpeta: Path, esq: dict | None = None) -> Tablas:
         return i
 
     _catalogos(t, leer)
-    _presupuestos(t, leer)
+    _pge(t, leer("pge.json"))
+    _ccaa(t, leer("ccaa.json"))
+    _entregas(t, leer("entregas.json"))
+    _cofog(t, leer("cofog.json"))
+    _estado(t, leer("estado.json"))
+    _poblacion(t, leer("poblacion.json"))
     _subvenciones(t, carpeta, leer, visto, organo)
     _contratos(t, carpeta, visto, organo)
 
@@ -161,12 +161,12 @@ def _catalogos(t: Tablas, leer) -> None:
     forales = {c["comunidad"]: (c["codigo"], c["foral"])
                for a in ccaa.get("anios", []) for c in a["comunidades"]}
     t.add("territorio", codigo=ESPANA, nombre="España", nivel="pais", codigo_sgcief=None, foral=False)
-    for nuts, nombre in sorted(con.NUTS2.items()):
+    for nuts, nombre in sorted(NUTS2.items()):
         cod, foral = forales.get(nombre, (None, False))
         t.add("territorio", codigo=nuts, nombre=nombre, nivel="comunidad", codigo_sgcief=cod, foral=foral)
 
-    listas = {"tipo_nif": f.NIF_TIPOS, "contrato_tipo": con.TIPOS,
-              "contrato_procedimiento": con.PROCEDIMIENTOS, "contrato_sistema": con.SISTEMAS}
+    listas = {"tipo_nif": NIF_TIPOS, "contrato_tipo": TIPOS,
+              "contrato_procedimiento": PROCEDIMIENTOS, "contrato_sistema": SISTEMAS}
     for lista, codigos in listas.items():
         for codigo, nombre in codigos.items():
             t.add("codigo_lista", lista=lista, codigo=codigo, nombre=nombre)
@@ -192,86 +192,98 @@ def _catalogos(t: Tablas, leer) -> None:
         t.add("politica", **d)
 
 
-def _presupuestos(t: Tablas, leer) -> None:
-    pge = leer("pge.json")
-    if pge:
-        ejercicios = {e["columna"]: e for e in pge.get("ejercicios", [])}
-        for p in pge["politicas"]:
-            for pr in p.get("programas", []):
-                for col, v in pr["valores"].items():
-                    if v is None:
-                        continue
-                    e = ejercicios.get(col, {})
-                    t.add("presupuesto_estado", columna=col, ejercicio=e.get("anio", int(col[:4])),
-                          prorrogado=e.get("prorrogado", col.endswith("-P")), base=e.get("base"),
-                          programa=pr["codigo"], credito_inicial=millones(v))
+def _pge(t: Tablas, pge: dict | None) -> None:
+    if not pge:
+        return
+    ejercicios = {e["columna"]: e for e in pge.get("ejercicios", [])}
+    for p in pge["politicas"]:
+        for pr in p.get("programas", []):
+            for col, v in pr["valores"].items():
+                if v is None:
+                    continue
+                e = ejercicios.get(col, {})
+                t.add("presupuesto_estado", columna=col, ejercicio=e.get("anio", int(col[:4])),
+                      prorrogado=e.get("prorrogado", col.endswith("-P")), base=e.get("base"),
+                      programa=pr["codigo"], credito_inicial=millones(v))
 
-    ccaa = leer("ccaa.json")
-    if ccaa:
-        for a in ccaa["anios"]:
-            for c in a["comunidades"]:
-                ter = territorio(c["comunidad"])
-                for p in c["politicas"]:
-                    for i, v in enumerate(p.get("capitulos") or []):
-                        if v is not None:
-                            t.add("presupuesto_ccaa", anio=a["anio"], territorio=ter, politica=p["codigo"],
-                                  capitulo=i + 1, credito_inicial=millones(v))
-                for cod, v in (c.get("gastos") or {}).items():
+
+def _ccaa(t: Tablas, ccaa: dict | None) -> None:
+    if not ccaa:
+        return
+    for a in ccaa["anios"]:
+        for c in a["comunidades"]:
+            ter = territorio(c["comunidad"])
+            for p in c["politicas"]:
+                for i, v in enumerate(p.get("capitulos") or []):
                     if v is not None:
-                        t.add("presupuesto_ccaa_economica", anio=a["anio"], territorio=ter, economica=cod,
-                              credito_inicial=millones(v))
-        for nombre, anios in (ccaa.get("prorrogados") or {}).items():
-            for anio, p in anios.items():
-                t.add("presupuesto_ccaa_prorroga", anio=int(anio), territorio=territorio(nombre), base=p["base"],
-                      politicas_iguales=p["iguales"], politicas=p["politicas"], mismo_total=p["mismo_total"])
-
-    ent = leer("entregas.json")
-    if ent:
-        for a in ent["anios"]:
-            for fila in a["filas"]:
-                for concepto, v in fila.items():
-                    if concepto in ("comunidad", "total") or not isinstance(v, (int, float)) or isinstance(v, bool):
-                        continue
-                    t.add("entrega_a_cuenta", anio=a["anio"], territorio=territorio(fila["comunidad"]),
-                          concepto=concepto, importe=millones(v), norma=a.get("norma"))
-
-    cofog = leer("cofog.json")
-    if cofog:
-        def gasto(anio, sub, ter, prov, fila):
-            for div, v in (fila.get("divisiones") or {}).items():
+                        t.add("presupuesto_ccaa", anio=a["anio"], territorio=ter, politica=p["codigo"],
+                              capitulo=i + 1, credito_inicial=millones(v))
+            for cod, v in (c.get("gastos") or {}).items():
                 if v is not None:
-                    t.add("gasto_cofog", anio=anio, subsector=sub, territorio=ter, division=div,
-                          importe=millones(v), provisional=prov)
-            if fila.get("total") is not None:
-                t.add("gasto_cofog_total", anio=anio, subsector=sub, territorio=ter, total=millones(fila["total"]),
-                      transferencias_aapp=millones(fila.get("transferencias_aapp")), provisional=prov)
-        for sub, filas in cofog["subsectores"].items():
-            for x in filas:
-                gasto(x["anio"], sub, ESPANA, bool(x.get("provisional")), x)
-        for a in cofog.get("comunidades", []):
-            for x in a["filas"]:
-                gasto(a["anio"], "regional", territorio(x["comunidad"]), bool(a.get("provisional")), x)
+                    t.add("presupuesto_ccaa_economica", anio=a["anio"], territorio=ter, economica=cod,
+                          credito_inicial=millones(v))
+    for nombre, anios in (ccaa.get("prorrogados") or {}).items():
+        for anio, p in anios.items():
+            t.add("presupuesto_ccaa_prorroga", anio=int(anio), territorio=territorio(nombre), base=p["base"],
+                  politicas_iguales=p["iguales"], politicas=p["politicas"], mismo_total=p["mismo_total"])
 
-    est = leer("estado.json")
-    if est:
-        for a in est["anios"]:
-            prov = bool(a.get("provisional"))
-            if a.get("pib") is not None:
-                t.add("pib", anio=a["anio"], importe=millones(a["pib"]))
-            for orden, p in enumerate(a["partidas"]):
-                for mes, v in enumerate(p["valores"], start=1):
-                    t.add("ejecucion_estado", anio=a["anio"], mes=mes, orden=orden, bloque=p["bloque"],
-                          nivel=p["nivel"], codigo=p["codigo"] or None, concepto=p["concepto"],
-                          importe_acumulado=millones(v), provisional=prov)
 
-    pob = leer("poblacion.json")
-    if pob:
-        provisionales = set(map(str, pob.get("provisionales") or []))
-        for nombre, anios in pob["territorios"].items():
-            for anio, n in anios.items():
-                if n is not None:
-                    t.add("poblacion", anio=int(anio), territorio=territorio(nombre), habitantes=n,
-                          provisional=anio in provisionales)
+def _entregas(t: Tablas, entregas: dict | None) -> None:
+    if not entregas:
+        return
+    for a in entregas["anios"]:
+        for fila in a["filas"]:
+            for concepto, v in fila.items():
+                if concepto in ("comunidad", "total") or not isinstance(v, (int, float)) or isinstance(v, bool):
+                    continue
+                t.add("entrega_a_cuenta", anio=a["anio"], territorio=territorio(fila["comunidad"]),
+                      concepto=concepto, importe=millones(v), norma=a.get("norma"))
+
+
+def _cofog(t: Tablas, cofog: dict | None) -> None:
+    if not cofog:
+        return
+
+    def gasto(anio, sub, ter, prov, fila):
+        for div, v in (fila.get("divisiones") or {}).items():
+            if v is not None:
+                t.add("gasto_cofog", anio=anio, subsector=sub, territorio=ter, division=div,
+                      importe=millones(v), provisional=prov)
+        if fila.get("total") is not None:
+            t.add("gasto_cofog_total", anio=anio, subsector=sub, territorio=ter, total=millones(fila["total"]),
+                  transferencias_aapp=millones(fila.get("transferencias_aapp")), provisional=prov)
+
+    for sub, filas in cofog["subsectores"].items():
+        for x in filas:
+            gasto(x["anio"], sub, ESPANA, bool(x.get("provisional")), x)
+    for a in cofog.get("comunidades", []):
+        for x in a["filas"]:
+            gasto(a["anio"], "regional", territorio(x["comunidad"]), bool(a.get("provisional")), x)
+
+
+def _estado(t: Tablas, estado: dict | None) -> None:
+    if not estado:
+        return
+    for a in estado["anios"]:
+        prov = bool(a.get("provisional"))
+        if a.get("pib") is not None:
+            t.add("pib", anio=a["anio"], importe=millones(a["pib"]))
+        for orden, p in enumerate(a["partidas"]):
+            for mes, v in enumerate(p["valores"], start=1):
+                t.add("ejecucion_estado", anio=a["anio"], mes=mes, orden=orden, bloque=p["bloque"],
+                      nivel=p["nivel"], codigo=p["codigo"] or None, concepto=p["concepto"],
+                      importe_acumulado=millones(v), provisional=prov)
+
+
+def _poblacion(t: Tablas, poblacion: dict | None) -> None:
+    if not poblacion:
+        return
+    provisionales = set(map(str, poblacion.get("provisionales") or []))
+    for nombre, anios in poblacion["territorios"].items():
+        for anio, n in anios.items():
+            if n is not None:
+                t.add("poblacion", anio=int(anio), territorio=territorio(nombre), habitantes=n,
+                      provisional=anio in provisionales)
 
 
 def _subvenciones(t: Tablas, carpeta: Path, leer, visto, organo) -> None:
@@ -318,7 +330,7 @@ def _contratos(t: Tablas, carpeta: Path, visto, organo) -> None:
         i = {c: n for n, c in enumerate(d["campos"])}
         org = [organo("placsp", *o) for o in d["organos"]]
         adj = d["adjudicatarios"]
-        enlace = d.get("enlace") or con.ENLACE
+        enlace = d.get("enlace") or ENLACE
         for r in d["adjudicaciones"]:
             lid = r[i["id"]]
             if lid not in licitaciones:
@@ -336,7 +348,7 @@ def _contratos(t: Tablas, carpeta: Path, visto, organo) -> None:
                   objeto=r[i["titulo"]], fecha=r[i["fecha"]], importe_sin_iva=euros(r[i["sin_iva"]]),
                   importe_con_iva=euros(r[i["con_iva"]]), ofertas=r[i["ofertas"]],
                   pyme=None if pyme is None else bool(pyme),
-                  es_valor_maximo=r[i["sistema"]] in con.SISTEMAS_VALOR_MAXIMO,
+                  es_valor_maximo=r[i["sistema"]] in SISTEMAS_VALOR_MAXIMO,
                   importe_compartido=bool(r[i["comparte"]]))
 
 
@@ -348,7 +360,7 @@ def _entidades(t: Tablas, nombres: dict, organos: dict[str, str]) -> None:
         if nif not in ultimo or ult >= ultimo[nif][0]:
             ultimo[nif] = (ult, nombre)
     for nif in sorted(set(ultimo) | set(organos)):
-        tipo = f.tipo_nif(nif)
+        tipo = tipo_nif(nif)
         nombre = ultimo[nif][1] if nif in ultimo else organos[nif]
         t.add("entidad", nif=nif, tipo_nif=tipo, nombre=nombre, es_publica=tipo in ("P", "Q", "S") or nif in organos)
 
@@ -371,12 +383,11 @@ def exportar(origen: Path, destino: Path) -> dict[str, int]:
         import pyarrow.parquet as pq
     except ImportError:
         raise SystemExit("Falta pyarrow: pip install -r requirements-plataforma.txt") from None
-    esq = esquema()
-    t = construir(origen, esq)
+    t = construir(origen)
     destino.mkdir(parents=True, exist_ok=True)
     resumen = {}
     for tabla, filas in sorted(t.filas.items()):
-        cols = esq[tabla]
+        cols = TABLAS[tabla]
         datos = {}
         for n, (c, ty) in enumerate(cols):
             valores = [r[n] for r in filas]

@@ -4,7 +4,7 @@ Una GitHub App se autentica con un JWT firmado (RS256) con su clave privada, y c
 a GitHub un token de instalación que dura una hora y solo sirve para los repositorios donde
 está instalada. La firma la hace el binario openssl, así no hacen falta librerías nuevas.
 
-    python -m dinero_datos.github_app      (lee GITHUB_APP_ID, GITHUB_APP_INSTALLATION_ID
+    python -m dinero_datos.publicacion.github_app      (lee GITHUB_APP_ID, GITHUB_APP_INSTALLATION_ID
                                             y GITHUB_APP_PRIVATE_KEY_FILE; imprime el token)
 """
 from __future__ import annotations

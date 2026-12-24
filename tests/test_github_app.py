@@ -6,7 +6,7 @@ import subprocess
 
 import pytest
 
-from dinero_datos import github_app
+from dinero_datos.publicacion import github_app
 
 pytestmark = pytest.mark.skipif(not shutil.which("openssl"), reason="hace falta openssl")
 

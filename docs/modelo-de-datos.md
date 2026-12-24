@@ -31,7 +31,7 @@ Cada colección tiene un validador `$jsonSchema` y sus índices.
 | `convocatorias` | código BDNS | título, finalidad, `organo`, procedimiento, MRR y si se consultó su ficha | `subvenciones-motivos-AAAA.json` |
 | `partidos` | `AAAA:nif` | importe, concesiones y los órganos que conceden | `subvenciones.json` |
 | `entidades` | NIF | `tipo`, `esPublica`, `nombres: [{nombre, fuente, desde, hasta}]` y `resumen: {"2025": {subvenciones, contratosGanados {n, importe}, contratosAdjudicados {n, importe}}}` | Calculada por el cargador con `$merge` |
-| `organos` | hash de fuente, nombre, NIF y superior (`curado.id_organo`) | nombre, NIF, administración, superior y fuente | Contratos y BDNS |
+| `organos` | hash de fuente, nombre, NIF y superior (`publicacion.curado.id_organo`) | nombre, NIF, administración, superior y fuente | Contratos y BDNS |
 | `presupuestos` | `estado:2025-P`, `ccaa:2025:ES61` | ejercicio en que rige, si es prórroga y de qué base, y `politicas: [{codigo, nombre, area, credito, programas \| capitulos}]` más la clasificación económica en las comunidades | `pge.json`, `ccaa.json` |
 | `series` (*time series*) | — | `fecha`, `meta {serie, territorio, concepto, bloque, nivel}`, `valor` y `provisional`. Una serie por partida de la ejecución mensual, por población, por concepto de las entregas y por división COFOG | `estado.json`, `poblacion.json`, `entregas.json`, `cofog.json` |
 | `catalogos` | `lista:codigo` | territorios (NUTS, código SGCIEF, foral), tipos de NIF, tipos de contrato, procedimientos, sistemas, divisiones COFOG y clasificación económica | Código y JSON |

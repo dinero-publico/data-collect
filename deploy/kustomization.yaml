@@ -1,0 +1,32 @@
+# Recolección en Kubernetes: un CronJob por fuente, todos con la misma imagen.
+#   kubectl diff -k deploy/     ver qué cambiaría
+#   kubectl apply -k deploy/    desplegar
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: dinero-publico
+
+resources:
+  - comun/almacenamiento.yaml
+  - comun/red.yaml
+  - cronjobs/poblacion.yaml
+  - cronjobs/contratos.yaml
+
+labels:
+  - includeTemplates: true
+    pairs:
+      app.kubernetes.io/part-of: dinero-publico
+      app.kubernetes.io/component: recoleccion
+
+configMapGenerator:
+  - name: recoleccion
+    envs: [comun/plataforma.env]
+
+# Lo que comparten todos los CronJobs: imagen, conexiones y seguridad.
+patches:
+  - path: comun/cronjob.yaml
+    target: {kind: CronJob}
+
+images:
+  - name: dinero-datos
+    newName: localhost:5000/dinero-publico/datos
+    newTag: latest  # poner la etiqueta del commit construido
