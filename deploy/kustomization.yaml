@@ -1,4 +1,4 @@
-# Recolección en Kubernetes: un CronJob por fuente, todos con la misma imagen.
+# Recolección en Kubernetes: un CronJob por tipo de dato, todos con la misma imagen.
 #   kubectl diff -k deploy/     ver qué cambiaría
 #   kubectl apply -k deploy/    desplegar
 apiVersion: kustomize.config.k8s.io/v1beta1
@@ -6,10 +6,7 @@ kind: Kustomization
 namespace: dinero-publico
 
 resources:
-  - comun/almacenamiento.yaml
-  - comun/red.yaml
-  - cronjobs/poblacion.yaml
-  - cronjobs/contratos.yaml
+  - recursos.yaml
 
 labels:
   - includeTemplates: true
@@ -17,16 +14,45 @@ labels:
       app.kubernetes.io/part-of: dinero-publico
       app.kubernetes.io/component: recoleccion
 
-configMapGenerator:
-  - name: recoleccion
-    envs: [comun/plataforma.env]
-
-# Lo que comparten todos los CronJobs: imagen, conexiones y seguridad.
+# Lo que comparten todos los CronJobs: imagen, carpeta de originales y seguridad.
 patches:
-  - path: comun/cronjob.yaml
-    target: {kind: CronJob}
+  - target: {kind: CronJob}
+    patch: |
+      apiVersion: batch/v1
+      kind: CronJob
+      metadata:
+        name: cualquiera
+      spec:
+        timeZone: Europe/Madrid
+        concurrencyPolicy: Forbid
+        successfulJobsHistoryLimit: 2
+        failedJobsHistoryLimit: 3
+        jobTemplate:
+          spec:
+            backoffLimit: 1
+            template:
+              spec:
+                restartPolicy: Never
+                automountServiceAccountToken: false
+                securityContext:
+                  runAsNonRoot: true
+                  runAsUser: 10001
+                  fsGroup: 10001
+                  seccompProfile: {type: RuntimeDefault}
+                containers:
+                  - name: recoleccion
+                    image: recoleccion
+                    securityContext:
+                      allowPrivilegeEscalation: false
+                      readOnlyRootFilesystem: true
+                      capabilities: {drop: [ALL]}
+                    volumeMounts:
+                      - {name: originales, mountPath: /originales}
+                volumes:
+                  - name: originales
+                    persistentVolumeClaim: {claimName: originales}
 
 images:
-  - name: dinero-datos
-    newName: localhost:5000/dinero-publico/datos
-    newTag: latest  # poner la etiqueta del commit construido
+  - name: recoleccion
+    newName: localhost:5000/dinero-publico/recoleccion
+    newTag: latest
