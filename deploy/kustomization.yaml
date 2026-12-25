@@ -1,0 +1,58 @@
+# Recolección en Kubernetes: un CronJob por tipo de dato, todos con la misma imagen.
+#   kubectl diff -k deploy/     ver qué cambiaría
+#   kubectl apply -k deploy/    desplegar
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: dinero-publico
+
+resources:
+  - recursos.yaml
+
+labels:
+  - includeTemplates: true
+    pairs:
+      app.kubernetes.io/part-of: dinero-publico
+      app.kubernetes.io/component: recoleccion
+
+# Lo que comparten todos los CronJobs: imagen, carpeta de originales y seguridad.
+patches:
+  - target: {kind: CronJob}
+    patch: |
+      apiVersion: batch/v1
+      kind: CronJob
+      metadata:
+        name: cualquiera
+      spec:
+        timeZone: Europe/Madrid
+        concurrencyPolicy: Forbid
+        successfulJobsHistoryLimit: 2
+        failedJobsHistoryLimit: 3
+        jobTemplate:
+          spec:
+            backoffLimit: 1
+            template:
+              spec:
+                restartPolicy: Never
+                automountServiceAccountToken: false
+                securityContext:
+                  runAsNonRoot: true
+                  runAsUser: 10001
+                  fsGroup: 10001
+                  seccompProfile: {type: RuntimeDefault}
+                containers:
+                  - name: recoleccion
+                    image: recoleccion
+                    securityContext:
+                      allowPrivilegeEscalation: false
+                      readOnlyRootFilesystem: true
+                      capabilities: {drop: [ALL]}
+                    volumeMounts:
+                      - {name: originales, mountPath: /originales}
+                volumes:
+                  - name: originales
+                    persistentVolumeClaim: {claimName: originales}
+
+images:
+  - name: recoleccion
+    newName: localhost:5000/dinero-publico/recoleccion
+    newTag: latest

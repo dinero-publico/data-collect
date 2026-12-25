@@ -1,0 +1,4 @@
+# Never Upload Downloads
+/files/
+/originales/
+__pycache__/

@@ -1,0 +1,209 @@
+# Todo lo que se despliega: el disco de los originales, la red y un CronJob por tipo de dato.
+# Lo común a todos los CronJobs está en kustomization.yaml.
+
+# Los originales descargados. Contienen datos de personas físicas: no se deben publicar.
+# Ojo: «kubectl delete -k deploy/» también borraría este disco.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: originales
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 20Gi
+---
+# La recolección no recibe conexiones y solo sale a internet por HTTPS.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: recoleccion
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/component: recoleccion
+  policyTypes: [Ingress, Egress]
+  egress:
+    - to:  # DNS
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: kube-system}
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+    - to:  # fuentes oficiales
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16]
+      ports:
+        - {protocol: TCP, port: 443}
+---
+# Ejecución mensual del Estado (IGAE).
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: descargar-estado
+spec:
+  schedule: "17 9 * * *"
+  jobTemplate:
+    spec:
+      activeDeadlineSeconds: 1800
+      template:
+        spec:
+          containers:
+            - name: recoleccion
+              args: [estado]
+              resources:
+                requests: {cpu: 50m, memory: 128Mi}
+                limits: {memory: 256Mi}
+---
+# Presupuestos Generales del Estado (SEPG).
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: descargar-pge
+spec:
+  schedule: "27 9 * * *"
+  jobTemplate:
+    spec:
+      activeDeadlineSeconds: 1800
+      template:
+        spec:
+          containers:
+            - name: recoleccion
+              args: [pge]
+              resources:
+                requests: {cpu: 50m, memory: 128Mi}
+                limits: {memory: 256Mi}
+---
+# Entregas a cuenta a las comunidades (SGFAL).
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: descargar-entregas
+spec:
+  schedule: "37 9 * * *"
+  jobTemplate:
+    spec:
+      activeDeadlineSeconds: 1800
+      template:
+        spec:
+          containers:
+            - name: recoleccion
+              args: [entregas]
+              resources:
+                requests: {cpu: 50m, memory: 128Mi}
+                limits: {memory: 256Mi}
+---
+# Presupuestos de cada comunidad (SGCIEF). La primera vez son unos 400 ficheros.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: descargar-ccaa
+spec:
+  schedule: "13 10 * * 1"
+  jobTemplate:
+    spec:
+      activeDeadlineSeconds: 10800
+      template:
+        spec:
+          containers:
+            - name: recoleccion
+              args: [ccaa]
+              resources:
+                requests: {cpu: 50m, memory: 128Mi}
+                limits: {memory: 256Mi}
+---
+# Gasto por función, COFOG (IGAE).
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: descargar-cofog
+spec:
+  schedule: "47 9 * * 1"
+  jobTemplate:
+    spec:
+      activeDeadlineSeconds: 1800
+      template:
+        spec:
+          containers:
+            - name: recoleccion
+              args: [cofog]
+              resources:
+                requests: {cpu: 50m, memory: 128Mi}
+                limits: {memory: 256Mi}
+---
+# Población por comunidad (INE).
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: descargar-poblacion
+spec:
+  schedule: "23 8 * * 1"
+  jobTemplate:
+    spec:
+      activeDeadlineSeconds: 1800
+      template:
+        spec:
+          containers:
+            - name: recoleccion
+              args: [poblacion]
+              resources:
+                requests: {cpu: 50m, memory: 128Mi}
+                limits: {memory: 256Mi}
+---
+# Listados de subvenciones de la BDNS (IGAE).
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: descargar-subvenciones
+spec:
+  schedule: "11 4 * * *"
+  jobTemplate:
+    spec:
+      activeDeadlineSeconds: 3600
+      template:
+        spec:
+          containers:
+            - name: recoleccion
+              args: [subvenciones]
+              resources:
+                requests: {cpu: 50m, memory: 128Mi}
+                limits: {memory: 1Gi}
+---
+# Concesiones de los mayores beneficiarios (BDNS). Después de «subvenciones», que le da los listados.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: descargar-concesiones
+spec:
+  schedule: "21 5 * * *"
+  jobTemplate:
+    spec:
+      activeDeadlineSeconds: 21600
+      template:
+        spec:
+          containers:
+            - name: recoleccion
+              args: [concesiones]
+              resources:
+                requests: {cpu: 50m, memory: 128Mi}
+                limits: {memory: 1Gi}
+---
+# Contratos (Plataforma de Contratación). El servidor es muy lento: puede tardar horas.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: descargar-contratos
+spec:
+  schedule: "41 13 * * *"
+  jobTemplate:
+    spec:
+      activeDeadlineSeconds: 43200
+      template:
+        spec:
+          containers:
+            - name: recoleccion
+              args: [contratos]
+              resources:
+                requests: {cpu: 50m, memory: 128Mi}
+                limits: {memory: 512Mi}
